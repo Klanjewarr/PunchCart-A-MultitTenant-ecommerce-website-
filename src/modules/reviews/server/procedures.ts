@@ -72,6 +72,29 @@ export const reviewsRouter = createTRPCRouter({
         });
      }
 
+     const ordersData = await ctx.db.find({
+        collection: "orders",
+        limit: 1,
+        pagination: false,
+        where: {
+            and: [
+                {
+                    product: { equals: input.productId },
+                },
+                {
+                    user: { equals: ctx.session.user.id },
+                },
+            ],
+        },
+     });
+
+     if (ordersData.docs.length === 0) {
+        throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Only customers who purchased this product can leave a review",
+        });
+     }
+
      const existingReviewsData = await ctx.db.find({
         collection:"reviews",
         where:{

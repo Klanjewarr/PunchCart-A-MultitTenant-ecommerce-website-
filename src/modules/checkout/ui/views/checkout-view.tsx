@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useTRPC } from "@/trpc/client";
 import { useCart } from "../../hooks/use-cart";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { generateTenantURL } from "@/lib/utils";
 import { CheckoutItem } from "../components/checkout-items";
 import { CheckoutSidebar } from "../components/checkout-sidebar";
@@ -30,7 +30,7 @@ export const CheckoutView = ({ tenantSlug }: CheckoutViewProps) => {
 
     const purchase = useMutation(trpc.checkout.purchase.mutationOptions({
         onMutate:()=>{
-            setStates({ success: false, cancel: false });
+            setStates({ success: false, cancel: false, session_id: null });
         },
         onSuccess: (data) => {
             window.location.href = data.url;
@@ -45,21 +45,44 @@ export const CheckoutView = ({ tenantSlug }: CheckoutViewProps) => {
         },
     }));
 
-    useEffect(()=>{
-        if(states.success){
-            setStates({ success: false, cancel: false})
+    const hasConfirmedRef = useRef(false);
+    const confirmPurchase = useMutation(trpc.checkout.confirmPurchase.mutationOptions());
+
+    useEffect(() => {
+        if (!states.success || hasConfirmedRef.current) return;
+        hasConfirmedRef.current = true;
+
+        const finalizeCheckout = async () => {
+            if (states.session_id) {
+                try {
+                    await confirmPurchase.mutateAsync({
+                        sessionId: states.session_id,
+                        tenantSlug,
+                    });
+                } catch (err) {
+                    const msg = err instanceof Error ? err.message : "Could not sync order yet";
+                    toast.error(msg);
+                }
+            }
+
+            setStates({ success: false, cancel: false, session_id: null });
             clearCart();
-            queryClient.invalidateQueries(trpc.library.getMany.infiniteQueryFilter())
-            router.push("/library")
-        }
+            await queryClient.invalidateQueries(trpc.library.getMany.infiniteQueryFilter());
+            router.push("/library");
+        };
+
+        void finalizeCheckout();
     }, [
         states.success,
-         clearCart,
-          router,
-         setStates,
-         queryClient,
-         trpc.library.getMany,
-        ]);
+        states.session_id,
+        tenantSlug,
+        confirmPurchase,
+        clearCart,
+        router,
+        setStates,
+        queryClient,
+        trpc.library.getMany,
+    ]);
 
     useEffect(() => {
         if (error?.data?.code === "NOT_FOUND") {

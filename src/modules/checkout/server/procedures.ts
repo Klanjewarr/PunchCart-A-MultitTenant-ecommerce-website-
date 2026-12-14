@@ -9,6 +9,7 @@ import { CheckoutMetadata, ProductMetadata } from "../types";
 import { stripe } from "@/lib/stripe";
 import { PLATFORM_FEE_PERCENTAGE } from "@/constants";
 import { generateTenantURL } from "@/lib/utils";
+import { syncOrdersFromCheckoutSession } from "./sync-orders";
 
 
 export const checkoutRouter = createTRPCRouter({
@@ -148,7 +149,7 @@ export const checkoutRouter = createTRPCRouter({
 
         const checkout = await stripe.checkout.sessions.create({
           customer_email: ctx.session.user.email,
-          success_url: `${domain}/checkout?success=true`,
+          success_url: `${domain}/checkout?success=true&session_id={CHECKOUT_SESSION_ID}`,
           cancel_url: `${domain}/checkout?cancel=true`,
           mode: "payment",
           line_items: lineItems,
@@ -172,6 +173,49 @@ export const checkoutRouter = createTRPCRouter({
         return{ url: checkout.url};
     })
  ,
+  confirmPurchase: protectedProcedure
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        tenantSlug: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const tenantsData = await ctx.db.find({
+        collection: "tenants",
+        limit: 1,
+        where: {
+          slug: {
+            equals: input.tenantSlug,
+          },
+        },
+      });
+
+      const tenant = tenantsData.docs[0];
+      if (!tenant) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Tenant not found",
+        });
+      }
+
+      try {
+        return await syncOrdersFromCheckoutSession({
+          payload: ctx.db,
+          sessionId: input.sessionId,
+          stripeAccountId: tenant.stripeAccountId,
+          expectedUserId: ctx.session.user.id,
+        });
+      } catch (error) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            error instanceof Error
+              ? error.message
+              : "Failed to confirm purchase",
+        });
+      }
+    }),
   getProducts: baseProcedure
     .input(
       z.object({

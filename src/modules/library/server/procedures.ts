@@ -79,6 +79,21 @@ export const libraryRouter = createTRPCRouter({
 
       const productIds = ordersData.docs.map((order)=> order.product);
 
+      if (productIds.length === 0) {
+        return {
+          docs: [],
+          totalDocs: 0,
+          limit: input.limit,
+          totalPages: 0,
+          page: input.cursor,
+          pagingCounter: 1,
+          hasPrevPage: false,
+          hasNextPage: false,
+          prevPage: null,
+          nextPage: null,
+        };
+      }
+
       const productsData = await ctx.db.find({
         collection: "products",
         pagination:false,

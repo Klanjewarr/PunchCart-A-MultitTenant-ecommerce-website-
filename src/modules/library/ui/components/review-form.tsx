@@ -29,23 +29,38 @@ export const ReviewForm = ({ productId, initialData }: Props) => {
 
     const trpc = useTRPC();
     const queryClient = useQueryClient();
+    const invalidateReviewQueries = async () => {
+        await Promise.all([
+            queryClient.invalidateQueries(
+                trpc.reviews.getOne.queryFilter({ productId })
+            ),
+            queryClient.invalidateQueries(
+                trpc.library.getMany.infiniteQueryFilter()
+            ),
+            queryClient.invalidateQueries(
+                trpc.products.getOne.queryFilter({ id: productId })
+            ),
+            queryClient.invalidateQueries(
+                trpc.products.getMany.infiniteQueryFilter()
+            ),
+        ]);
+    };
+
     const createReview = useMutation(trpc.reviews.create.mutationOptions({
-        onSuccess: () => {
-            queryClient.invalidateQueries(trpc.reviews.getOne.queryOptions({
-                productId,
-            }))
+        onSuccess: async () => {
+            await invalidateReviewQueries();
             setIsPreview(true);
+            toast.success("Review posted");
         },
         onError: (error) => {
             toast.error(error.message)
         },
     }))
     const updateReview = useMutation(trpc.reviews.update.mutationOptions({
-        onSuccess: () => {
-            queryClient.invalidateQueries(trpc.reviews.getOne.queryOptions({
-                productId,
-            }))
+        onSuccess: async () => {
+            await invalidateReviewQueries();
             setIsPreview(true);
+            toast.success("Review updated");
         },
         onError: (error) => {
             toast.error(error.message)

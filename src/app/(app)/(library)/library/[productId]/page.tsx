@@ -1,6 +1,7 @@
 import { ProductView, ProductViewSkeleton } from "@/modules/library/ui/views/product-view";
-import { getQueryClient, trpc } from "@/trpc/server";
+import { caller, getQueryClient, trpc } from "@/trpc/server";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 interface Props {
@@ -10,6 +11,11 @@ interface Props {
 }
 
 const Page = async({params}: Props) => {
+    const session = await caller.auth.session();
+    if (!session.user) {
+        redirect("/sign-in");
+    }
+
     const { productId }= await params;
 
     const queryClient = getQueryClient();

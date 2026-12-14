@@ -1,4 +1,4 @@
-import { parseAsBoolean, useQueryStates } from "nuqs"
+import { parseAsBoolean, parseAsString, useQueryStates } from "nuqs"
 
 
 export const useCheckoutStates = () =>{
@@ -7,6 +7,9 @@ export const useCheckoutStates = () =>{
             clearOnDefault: true,
         }),
         cancel: parseAsBoolean.withDefault(false).withOptions({
+            clearOnDefault: true,
+        }),
+        session_id: parseAsString.withOptions({
             clearOnDefault: true,
         }),
     });
